@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useForm } from '@mantine/form';
-import { Button, Group, Stack, TextInput } from '@mantine/core';
+import { Button, Group, Image, InputLabel, Loader, Stack, Text, TextInput } from '@mantine/core';
+import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
 import { DatePickerInput } from '@mantine/dates';
+import { uploadFile } from '@/api/upload';
 import type { CreateVenueActivityInput, VenueActivity } from '../types';
 
 interface Props {
@@ -20,6 +22,7 @@ export function VenueActivityForm({ initialValues, isSubmitting, onSubmit, onCan
     initialValues?.activity_time?.[0] ?? null,
     initialValues?.activity_time?.[1] ?? null,
   ]);
+  const [uploading, setUploading] = useState(false);
 
   const form = useForm<CreateVenueActivityInput>({
     initialValues: {
@@ -31,6 +34,20 @@ export function VenueActivityForm({ initialValues, isSubmitting, onSubmit, onCan
       thumb: initialValues?.thumb ?? [],
     },
   });
+
+  const thumbUrl = form.values.thumb?.[0]?.url;
+
+  const handleDrop = async (files: File[]) => {
+    const file = files[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const res = await uploadFile({ file });
+      form.setFieldValue('thumb', [{ url: res.data.data.url, name: file.name, percentage: 0, status: '', type: file.type, fallPath: '', batchId: '', file: [] }]);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = (values: CreateVenueActivityInput) => {
     onSubmit({
@@ -46,6 +63,37 @@ export function VenueActivityForm({ initialValues, isSubmitting, onSubmit, onCan
         <TextInput label="标题" required {...form.getInputProps('title')} />
         <TextInput label="来源" {...form.getInputProps('from')} />
         <TextInput label="链接" {...form.getInputProps('link')} />
+        <div>
+          <InputLabel mb={4}>封面图片</InputLabel>
+          {thumbUrl ? (
+            <div style={{ position: 'relative', display: 'inline-block' }}>
+              <Image src={thumbUrl} w={160} h={100} fit="cover" radius="sm" />
+              <Dropzone
+                onDrop={handleDrop}
+                accept={IMAGE_MIME_TYPE}
+                loading={uploading}
+                maxFiles={1}
+                styles={{ root: { position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' } }}
+              >
+                <div />
+              </Dropzone>
+            </div>
+          ) : (
+            <Dropzone
+              onDrop={handleDrop}
+              accept={IMAGE_MIME_TYPE}
+              loading={uploading}
+              maxFiles={1}
+              h={100}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Group gap="sm" style={{ pointerEvents: 'none' }}>
+                {uploading ? <Loader size="sm" /> : <Text size="xl">📷</Text>}
+                <Text size="sm" c="dimmed">点击或拖拽图片上传</Text>
+              </Group>
+            </Dropzone>
+          )}
+        </div>
         <DatePickerInput
           locale="zh-cn"
           type="range"

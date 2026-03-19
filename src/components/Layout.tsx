@@ -1,6 +1,8 @@
-import { AppShell, Burger, Group, NavLink, Text } from '@mantine/core';
+import { AppShell, Burger, Group, NavLink, ScrollArea, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet, useLocation, useNavigate } from 'react-router';
+import { appRoutes } from '@/routes/app-routes';
+import type { RouteObject } from 'react-router';
 
 interface NavItem {
   label: string;
@@ -8,21 +10,24 @@ interface NavItem {
   children?: NavItem[];
 }
 
-const navItems: NavItem[] = [
-  { label: '首页', path: '/' },
-  { label: '基地', path: '/base' },
-  { label: '场馆活动', path: '/venue-activity' },
-  { label: '议事厅', path: '/forum' },
-  { label: '活动', path: '/activity' },
-  {
-    label: '内容管理',
-    children: [
-      { label: '新闻', path: '/news' },
-      { label: '资料审核', path: '/data-review' },
-      { label: '路线', path: '/route' },
-    ],
-  },
-];
+function extractNavItems(routes: RouteObject[]): NavItem[] {
+  return routes.flatMap((route) => {
+    const handle = route.handle as { label?: string; navPath?: string; navGroup?: boolean } | undefined;
+    if (!handle?.label) return [];
+
+    if (handle.navGroup && route.children) {
+      return [{ label: handle.label, children: extractNavItems(route.children) }];
+    }
+
+    if (handle.navPath) {
+      return [{ label: handle.label, path: handle.navPath }];
+    }
+
+    return [];
+  });
+}
+
+const navItems: NavItem[] = extractNavItems(appRoutes);
 
 interface NavItemNodeProps {
   item: NavItem;
@@ -67,8 +72,9 @@ export function Layout() {
 
   return (
     <AppShell
-      padding="md"
+      padding="xl"
       header={{ height: 60 }}
+      layout='default'
       navbar={{
         width: 240,
         breakpoint: 'sm',
@@ -82,15 +88,17 @@ export function Layout() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs">
-        {navItems.map((item) => (
-          <NavItemNode
-            key={item.path ?? item.label}
-            item={item}
-            currentPath={location.pathname}
-            onNavigate={navigate}
-          />
-        ))}
+      <AppShell.Navbar>
+        <AppShell.Section grow component={ScrollArea} p="xs">
+          {navItems.map((item) => (
+            <NavItemNode
+              key={item.path ?? item.label}
+              item={item}
+              currentPath={location.pathname}
+              onNavigate={navigate}
+            />
+          ))}
+        </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main>
