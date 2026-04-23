@@ -126,7 +126,7 @@ export function VenueActivityPage() {
                     h={30}
                     w={60}
                     radius="sm"
-                    src={activity.thumb[0]?.url}
+                    src={activity.thumb[0]?.file}
                   />
                 </Table.Td>
                 <Table.Td>

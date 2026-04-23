@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { useForm } from '@mantine/form';
-import { Button, Group, Image, InputLabel, Loader, Stack, Text, TextInput } from '@mantine/core';
-import { Dropzone, IMAGE_MIME_TYPE } from '@mantine/dropzone';
+import { useEffect } from 'react';
+import { useForm, isUrl, isNotEmpty } from '@mantine/form';
+import { Button, Group, Stack, TextInput, FileInput } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { uploadFile } from '@/api/upload';
 import type { CreateVenueActivityInput, VenueActivity } from '../types';
+import { uploadFile } from '@/api/upload';
 
 interface Props {
   initialValues: VenueActivity | null;
@@ -13,104 +12,80 @@ interface Props {
   onCancel: () => void;
 }
 
+
+
 export function VenueActivityForm({ initialValues, isSubmitting, onSubmit, onCancel }: Props) {
-  const [applyRange, setApplyRange] = useState<[string | null, string | null]>([
-    initialValues?.apply_time?.[0] ?? null,
-    initialValues?.apply_time?.[1] ?? null,
-  ]);
-  const [activityRange, setActivityRange] = useState<[string | null, string | null]>([
-    initialValues?.activity_time?.[0] ?? null,
-    initialValues?.activity_time?.[1] ?? null,
-  ]);
-  const [uploading, setUploading] = useState(false);
 
   const form = useForm<CreateVenueActivityInput>({
-    initialValues: {
-      title: initialValues?.title ?? '',
-      from: initialValues?.from ?? '',
-      link: initialValues?.link ?? '',
-      apply_time: initialValues?.apply_time ?? ['', ''],
-      activity_time: initialValues?.activity_time ?? ['', ''],
-      thumb: initialValues?.thumb ?? [],
+    initialValues:
+    {
+      title: '',
+      from: '',
+      link: '',
+      apply_time: [],
+      activity_time: [],
+      thumb: [],
+    },
+    validate: {
+      title: isNotEmpty('请输入活动标题'),
+      from: isNotEmpty('请输入活动来源'),
+      apply_time: isNotEmpty('请输入报名时间'),
+      activity_time: isNotEmpty('请输入活动时间'),
+      link: isUrl('请输入正确的链接'),
     },
   });
 
-  const thumbUrl = form.values.thumb?.[0]?.url;
-
-  const handleDrop = async (files: File[]) => {
-    const file = files[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const res = await uploadFile({ file });
-      form.setFieldValue('thumb', [{ url: res.data.data.url, name: file.name, percentage: 0, status: '', type: file.type, fallPath: '', batchId: '', file: [] }]);
-    } finally {
-      setUploading(false);
+  useEffect(() => {
+    if (initialValues) {
+      form.setInitialValues({
+        title: initialValues.title,
+        from: initialValues.from,
+        link: initialValues.link,
+        apply_time: initialValues.apply_time,
+        activity_time: initialValues.activity_time,
+        thumb: initialValues.thumb,
+      });
+      form.reset();
     }
-  };
+  }, [initialValues]);
 
   const handleSubmit = (values: CreateVenueActivityInput) => {
+    console.log(values)
     onSubmit({
       ...values,
-      apply_time: [applyRange[0] ?? '', applyRange[1] ?? ''],
-      activity_time: [activityRange[0] ?? '', activityRange[1] ?? ''],
     });
   };
 
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
       <Stack>
-        <TextInput label="标题" required {...form.getInputProps('title')} />
-        <TextInput label="来源" {...form.getInputProps('from')} />
-        <TextInput label="链接" {...form.getInputProps('link')} />
-        <div>
-          <InputLabel mb={4}>封面图片</InputLabel>
-          {thumbUrl ? (
-            <div style={{ position: 'relative', display: 'inline-block' }}>
-              <Image src={thumbUrl} w={160} h={100} fit="cover" radius="sm" />
-              <Dropzone
-                onDrop={handleDrop}
-                accept={IMAGE_MIME_TYPE}
-                loading={uploading}
-                maxFiles={1}
-                styles={{ root: { position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' } }}
-              >
-                <div />
-              </Dropzone>
-            </div>
-          ) : (
-            <Dropzone
-              onDrop={handleDrop}
-              accept={IMAGE_MIME_TYPE}
-              loading={uploading}
-              maxFiles={1}
-              h={100}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Group gap="sm" style={{ pointerEvents: 'none' }}>
-                {uploading ? <Loader size="sm" /> : <Text size="xl">📷</Text>}
-                <Text size="sm" c="dimmed">点击或拖拽图片上传</Text>
-              </Group>
-            </Dropzone>
-          )}
-        </div>
+        <TextInput label="标题" key={form.key('title')} {...form.getInputProps('title')} />
+        <TextInput label="来源" key={form.key('from')} {...form.getInputProps('from')} />
+        <TextInput label="链接" key={form.key('link')} {...form.getInputProps('link')} />
         <DatePickerInput
           locale="zh-cn"
           type="range"
           label="报名时间"
-          placeholder="选择报名时间范围"
           valueFormat="YYYY/MM/DD"
-          value={applyRange}
-          onChange={setApplyRange}
+          key={form.key('apply_time')}
+          {...form.getInputProps('apply_time')}
         />
         <DatePickerInput
           locale="zh-cn"
           type="range"
           label="活动时间"
-          placeholder="选择活动时间范围"
           valueFormat="YYYY/MM/DD"
-          value={activityRange}
-          onChange={setActivityRange}
+          key={form.key('activity_time')}
+          {...form.getInputProps('activity_time')}
+        />
+        <FileInput
+          label="图片"
+          key={form.key('thumb')}
+          onChange={async (file) => {
+            if (!file) return;
+            const res = await uploadFile({ file });
+            form.setFieldValue('thumb', [{ file: res.data.url }] as any);
+          }}
         />
         <Group justify="flex-end">
           <Button variant="default" onClick={onCancel}>
